@@ -1,0 +1,5 @@
+/vendor/
+.env
+/Dockerfile
+/docker-compose.yml
+.phpunit.cache

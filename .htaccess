@@ -1,0 +1,26 @@
+# Used only when the web server's document root is this project folder
+# (shared hosting). The recommended setup is document root = public/.
+
+# Never serve files outside public/: .env, .git, vendor, src, tests, composer files...
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Hidden files and folders (.env, .git, .htaccess)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Everything else goes to public/
+    RewriteRule ^$ public/ [L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Without mod_rewrite nothing would be protected: deny everything instead
+<IfModule !mod_rewrite.c>
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</IfModule>

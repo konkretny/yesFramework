@@ -1,0 +1,34 @@
+{
+    "name": "konkretny/yesframework",
+    "description": "it's very, very simple PHP framework.",
+    "type": "project",
+    "keywords": ["php","framework","yesframework"],
+    "homepage": "https://yesframework.com",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Marcin Romanowicz",
+            "homepage": "https://konkretny.pl",
+            "role": "Author"
+        }
+    ],
+    "autoload":{
+        "psr-4": {
+            "yesFramework\\": "src/yesFramework/"
+        },
+        "files": [
+            "src/yesFramework/Core/helpers.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "require": {
+        "php": ">=8.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5"
+    }
+}

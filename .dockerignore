@@ -1,0 +1,11 @@
+# Never bake secrets or local state into the image
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+.dockerignore
+.phpunit.cache
+vendor
+Dockerfile
+docker-compose.yml
