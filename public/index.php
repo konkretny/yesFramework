@@ -5,7 +5,7 @@ declare(strict_types=1);
 Author: Marcin Romanowicz
 URL: https://yesframework.com/
 License: MIT
-Version 4.0.0
+Version 4.1.0
 */
 
 //check PHP Version
@@ -73,6 +73,7 @@ use yesFramework\Core\Classes\SecurityHeaders;
 use yesFramework\Core\Classes\Session;
 use yesFramework\Core\Middleware\CsrfMiddleware;
 use yesFramework\Core\Exceptions\HttpException;
+use yesFramework\Core\Exceptions\MethodNotAllowedException;
 use yesFramework\Core\Exceptions\NotFoundException;
 use yesFramework\Core\Exceptions\DatabaseException;
 use yesFramework\App\Controllers\WelcomeController;
@@ -81,6 +82,9 @@ use yesFramework\App\Controllers\WelcomeController;
 set_exception_handler(function (\Throwable $e) {
     $statusCode = ($e instanceof HttpException) ? $e->getStatusCode() : 500;
     http_response_code($statusCode);
+    if ($e instanceof MethodNotAllowedException) {
+        header('Allow: ' . implode(', ', $e->getAllowedMethods()));
+    }
 
     if (APP_DEBUG) {
         echo "<h1>{$statusCode} — " . htmlspecialchars(get_class($e)) . "</h1>";

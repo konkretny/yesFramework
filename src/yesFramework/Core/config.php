@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use yesFramework\Core\Classes\DatabaseType;
+use yesFramework\Core\Classes\ErrorLog;
 
 // Environment variables are now used for configuration.
 // Default fallback values are provided if the `.env` file is missing.
@@ -27,6 +28,8 @@ if (APP_DEBUG) {
     // Hide errors from visitors but keep logging them
     ini_set('display_errors', '0');
     ini_set('log_errors', '1');
+    // Call arguments (passwords, tokens) do not belong in the log
+    ini_set('zend.exception_ignore_args', '1');
 }
 
 // Database configuration — uses DatabaseType enum instead of magic numbers
@@ -40,3 +43,13 @@ define("DBUSER", $_ENV['DB_USER'] ?? "");
 define("DBPASS", $_ENV['DB_PASS'] ?? "");
 
 define("DB_SQLITE_FILE_PATH", $_ENV['DB_SQLITE_PATH'] ?? "");
+
+// Files written by the application. Keep this folder outside public/.
+define("STORAGE_PATH", rtrim(($_ENV['STORAGE_PATH'] ?? '') ?: dirname(__DIR__, 3) . '/var', '/\\'));
+define("CACHE_PATH", STORAGE_PATH . '/cache');
+define("RATE_LIMIT_PATH", STORAGE_PATH . '/limits');
+
+// Random text for hashes, at least 32 characters. Needed by RateLimiter.
+define("APP_SECRET", $_ENV['APP_SECRET'] ?? "");
+
+ErrorLog::start(STORAGE_PATH . '/log/error.log');

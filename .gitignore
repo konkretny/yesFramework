@@ -3,3 +3,4 @@
 /Dockerfile
 /docker-compose.yml
 .phpunit.cache
+/var/

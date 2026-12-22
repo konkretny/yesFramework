@@ -9,3 +9,4 @@
 vendor
 Dockerfile
 docker-compose.yml
+var

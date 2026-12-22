@@ -7,7 +7,7 @@ Enjoy! :)
 
 More information: https://yesframework.com
 
-Version 4.0.0
+Version 4.1.0
 https://konkretny.pl
 
 ## Requirements
@@ -31,6 +31,9 @@ Upgrading from 3.x? Version 4.0.0 has breaking changes: see the [download page](
 - Escape every variable in views: `<?= e($value) ?>`.
 - Put `<?= csrf_field() ?>` in every form that sends data (POST, PUT, PATCH, DELETE). AJAX requests can send the token in the `X-CSRF-Token` header. Requests without a valid token get 403.
 - Call `Session::regenerate()` after login and logout.
+- Set `APP_SECRET` to random text (32+ characters) and limit forms and expensive pages with `RateLimiter`.
+- The `var` folder (cache, limits, error log) must be writable by PHP and must stay outside `public/`.
+- Use `csrf: false` in `#[Route]` only for addresses called by other programs, and check a secret key there.
 - Pass user data to the database only as query parameters. Table and column names from the user go through `$db->identifier($name, $allowedNames)`.
 
 ## Disclaimer

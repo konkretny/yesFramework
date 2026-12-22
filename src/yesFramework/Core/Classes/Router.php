@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace yesFramework\Core\Classes;
 
+use yesFramework\Core\Exceptions\MethodNotAllowedException;
 use yesFramework\Core\Exceptions\NotFoundException;
+use yesFramework\Core\Middleware\CsrfMiddleware;
 use yesFramework\Core\Attributes\Route;
 
 /**
@@ -94,6 +96,12 @@ class Router
                         $route->path, 
                         [$className, $method->getName()]
                     );
+                    foreach ($route->middleware as $middlewareClass) {
+                        $this->middleware($middlewareClass);
+                    }
+                    if (!$route->csrf) {
+                        $this->withoutCsrf();
+                    }
                 }
             }
         }
@@ -124,6 +132,18 @@ class Router
         return $this;
     }
 
+    /**
+     * Turn off the CSRF check for the last registered route (see the $csrf option of #[Route])
+     */
+    public function withoutCsrf(): self
+    {
+        $lastIndex = array_key_last($this->routes);
+        if ($lastIndex !== null) {
+            $this->routes[$lastIndex]['csrf'] = false;
+        }
+        return $this;
+    }
+
     private function addRoute(string $method, string $path, callable|array $handler): self
     {
         $this->routes[] = [
@@ -131,6 +151,7 @@ class Router
             'path' => $path,
             'handler' => $handler,
             'middleware' => [],
+            'csrf' => true,
             'pattern' => $this->compilePattern($path),
             'paramNames' => $this->extractParamNames($path),
         ];
@@ -142,9 +163,14 @@ class Router
      */
     private function compilePattern(string $path): string
     {
-        // Escape forward slashes and replace {param} with named capture groups
-        $pattern = preg_replace('/\{(\w+)\}/', '(?P<$1>[^/]+)', $path);
-        return '#^' . $pattern . '$#';
+        // Replace {param} with named capture groups; everything else is literal text ("." is just a dot)
+        $pattern = '';
+        foreach (preg_split('/(\{\w+\})/', $path, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $part) {
+            $pattern .= preg_match('/^\{(\w+)\}$/', $part, $name) === 1
+                ? '(?P<' . $name[1] . '>[^/]+)'
+                : preg_quote($part, '#');
+        }
+        return '#^' . $pattern . '$#D';
     }
 
     /**
@@ -161,7 +187,12 @@ class Router
     /**
      * Resolve the current request against registered routes
      *
+     * Parameters are URL-decoded ("Krak%C3%B3w" becomes "Kraków"), so a value may contain any character,
+     * also "/": validate it before using it in a file path or another address.
+     * HEAD uses the GET route.
+     *
      * @throws NotFoundException When no matching route is found
+     * @throws MethodNotAllowedException When the address exists for other methods only
      */
     public function resolve(string $requestMethod, string $requestUri): void
     {
@@ -177,20 +208,30 @@ class Router
 
         $requestUri = $requestUri ?: '/';
 
-        foreach ($this->routes as $route) {
-            if ($route['method'] !== $requestMethod) {
-                continue;
-            }
+        $wantedMethod = $requestMethod;
+        if ($requestMethod === 'HEAD' && !in_array('HEAD', array_column($this->routes, 'method'), true)) {
+            $wantedMethod = 'GET';
+        }
+        $allowedMethods = [];
 
+        foreach ($this->routes as $route) {
             if (preg_match($route['pattern'], $requestUri, $matches)) {
+                if ($route['method'] !== $wantedMethod) {
+                    $allowedMethods[] = $route['method'];
+                    continue;
+                }
+
                 // Extract named parameters
                 $params = [];
                 foreach ($route['paramNames'] as $name) {
-                    $params[$name] = $matches[$name] ?? null;
+                    $params[$name] = $this->decodeParam($matches[$name] ?? '');
                 }
 
                 // Build middleware pipeline (global + route-specific)
-                $allMiddleware = array_merge($this->globalMiddleware, $route['middleware']);
+                $globalMiddleware = $route['csrf']
+                    ? $this->globalMiddleware
+                    : array_diff($this->globalMiddleware, [CsrfMiddleware::class]);
+                $allMiddleware = array_merge($globalMiddleware, $route['middleware']);
 
                 // Execute handler through middleware pipeline
                 $handler = fn() => $this->executeHandler($route['handler'], $params);
@@ -201,8 +242,27 @@ class Router
             }
         }
 
+        if ($allowedMethods !== []) {
+            if (in_array('GET', $allowedMethods, true)) {
+                $allowedMethods[] = 'HEAD';
+            }
+            throw new MethodNotAllowedException(array_values(array_unique($allowedMethods)));
+        }
+
         // 404 Not Found
         throw new NotFoundException("Route not found: {$requestMethod} {$requestUri}");
+    }
+
+    /**
+     * @throws NotFoundException When the decoded value is not valid text
+     */
+    private function decodeParam(string $value): string
+    {
+        $value = rawurldecode($value);
+        if (str_contains($value, "\0") || preg_match('//u', $value) !== 1) {
+            throw new NotFoundException('Invalid characters in the address');
+        }
+        return $value;
     }
 
     /**
